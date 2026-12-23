@@ -1,0 +1,39 @@
+# dynamic.yml
+tls:
+  certificates:
+    - certFile: /certs/local.crt
+      keyFile: /certs/local.key
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /certs/local.crt
+        keyFile: /certs/local.key
+http:
+  middlewares:
+    pocket-auth:
+      forwardAuth:
+        address: "http://forward-auth:4181"
+        trustForwardHeader: true
+        authResponseHeaders: "X-Forwarded-User"
+
+  routers:
+    onlyoffice:
+      rule: "Host(`buero.marx-drive.ch`)"
+      service: onlyoffice
+      tls:
+    nextcloud:
+      rule: "Host(`fabcloud.marx-drive.ch`)"
+      service: nextcloud
+      tls:
+
+  services:
+    onlyoffice:
+      loadBalancer:
+        servers:
+          - url: "http://nextcloud-aio-onlyoffice.orb.local:80"
+    nextcloud:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.1.246:11000"
+
+

@@ -1,0 +1,57 @@
+services:
+
+  sqldb:
+    image: mysql:8.3
+    volumes:
+      - /Users/jimsoft/marxdrive_data/kimai/mysql:/var/lib/mysql
+    environment:
+      - MYSQL_DATABASE=kimai
+      - MYSQL_USER=kimaiuser
+      - MYSQL_PASSWORD=kimaipassword
+      - MYSQL_ROOT_PASSWORD=changemeplease
+    command: --default-storage-engine innodb
+    restart: unless-stopped
+    healthcheck:
+      test: mysqladmin -p$$MYSQL_ROOT_PASSWORD ping -h localhost
+      interval: 20s
+      start_period: 10s
+      timeout: 10s
+      retries: 3
+  mysql-cron-backup:
+    image: fradelg/mysql-cron-backup
+    depends_on:
+      - sqldb
+    volumes:
+      - /Users/jimsoft/marxdrive_data/kimai/mysql_dump:/backup
+    environment:
+      - MYSQL_HOST=sqldb
+      - MYSQL_USER=kimaiuser
+      - MYSQL_PASS=kimaipassword
+      - MAX_BACKUPS=15
+      - INIT_BACKUP=0
+      - CRON_TIME=7 1 * * *
+      # Make it small
+      - GZIP_LEVEL=9
+      # As of MySQL 8.0.21 this is needed
+      - MYSQLDUMP_OPTS=--no-tablespaces
+    restart: unless-stopped
+
+  kimai:
+    image: kimai/kimai2:apache
+    container_name: kimai
+    volumes:
+      - /Users/jimsoft/marxdrive_data/kimai/data:/opt/kimai/var/data
+      - /Users/jimsoft/marxdrive_data/kimai/plugins:/opt/kimai/var/plugins
+    ports:
+      - 8001:8001
+    environment:
+      - ADMINMAIL=admin@kimai.local
+      - ADMINPASS=changemeplease
+      - "DATABASE_URL=mysql://kimaiuser:kimaipassword@sqldb/kimai?charset=utf8mb4&serverVersion=8.3.0"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.kimai.rule=Host(`kimai.marx-drive.ch`)"
+      - "traefik.http.services.kimai.loadbalancer.server.port=8001"
+      - "traefik.http.routers.kimai.tls=true"
+      #- "traefik.http.routers.kimai.tls.certresolver=letsencrypt"

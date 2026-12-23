@@ -1,0 +1,69 @@
+services:
+  navidrome:
+    image: deluan/navidrome:latest
+    user: 1000:1000 # should be owner of volumes
+    ports:
+      - "4533:4533"
+    restart: unless-stopped
+    environment:
+      ND_DEFAULTTHEME: Spotify-ish
+      ND_BACKUP_PATH: /backup
+      ND_BACKUP_SCHEDULE: "5 1 * * *"
+      ND_BACKUP_COUNT: 7
+      # Optional: put your config options customization here. Examples:
+      # ND_LOGLEVEL: debug
+    volumes:
+      - "/Users/jimsoft/marxdrive_data/navidrome/data:/data"
+      - "/Users/jimsoft/marxdrive_data/navidrome/backup:/backup"
+      - "/Users/jimsoft/marxdrive_data/media/music:/music:ro"
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.navidrome.rule=Host(`fabiofy.marx-drive.ch`)
+      - traefik.http.routers.navidrome.tls=true
+      #- traefik.http.routers.navidrome.tls.certresolver=letsencrypt
+  yubal:
+    image: ghcr.io/guillevc/yubal:latest
+    container_name: yubal
+    user: 1000:1000
+    ports:
+      - 8003:8000
+    environment:
+      YUBAL_SCHEDULER_CRON: "0 0 * * *"
+      YUBAL_DOWNLOAD_UGC: true
+      YUBAL_TZ: Europe/Berlin
+    volumes:
+      - /Users/jimsoft/marxdrive_data/media/music:/app/data
+      - /Users/jimsoft/marxdrive_data/yubal/config:/app/config
+    restart: unless-stopped
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.yubal.rule=Host(`yt-grabber.marx-drive.ch`)
+      - traefik.http.routers.yubal.tls=true
+      #- traefik.http.routers.yubal.tls.certresolver=letsencrypt
+  explo:
+    image: ghcr.io/lumepart/explo:latest
+    restart: unless-stopped
+    container_name: explo
+    volumes:
+      - ./explo/.env:/opt/explo/.env
+      - /Users/jimsoft/marxdrive_data/media/music/explo:/data/ # has to be in the same path you have your music system pointed to (it's recommended to put explo under a subfolder)
+      # - /path/to/slskd/downloads:/slskd/ # if using slskd and MIGRATE_DOWNLOADS is set to true in .env
+      # - $PLAYLIST_DIR:$PLAYLIST_DIR # for MPD. Both paths should be as defined in .env (e.g /my/playlists/:/my/playlists/)
+      
+      # - /path/to/cookies.txt:/opt/explo/cookies.txt # Path to optional cookies file (for yt-dlp)
+    environment:
+      - TZ=UTC # Change this to the timezone set in ListenBrainz (default is UTC)
+
+      - WEEKLY_EXPLORATION_SCHEDULE=15 00 * * 2 # Runs weekly, every Tuesday 15 minutes past midnight
+      - WEEKLY_EXPLORATION_FLAGS= # Run weekly exploration with default settings
+
+      # Uncomment _SCHEDULE and _FLAGS variables to enable fetching different playlist
+      #- WEEKLY_JAMS_SCHEDULE=30 00 * * 1 # Runs weekly, every Monday 30 minutes past midnight
+      #- WEEKLY_JAMS_FLAGS=--playlist=weekly-jams --download-mode=skip # Get tracks from weekly-jams, and only add tracks that are found locally to playlist
+
+      #- DAILY_JAMS_SCHEDULE=15 01 * * * # Runs daily, every day 15 minutes past 1PM
+      #- DAILY_JAMS_FLAGS=--playlist=daily-jams
+
+      # Uncomment for testing (runs explo right after launcing the container)
+      #- EXECUTE_ON_START=false # Whether to run explo when starting the container (useful for testing)
+      #- START_FLAGS=--persist=false # if needed, set startup flags for testing

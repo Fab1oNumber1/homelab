@@ -1,0 +1,61 @@
+services:
+
+  traefik:
+    image: traefik:v3
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8443:8443"
+      - "83:8080"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      #- "./acme.json:/etc/traefik/acme.json"
+      - "./dynamic.yml:/etc/traefik/dynamic.yml"
+      - ./traefik.yml:/etc/traefik/traefik.yml
+      - "./certs:/certs:ro"
+  pocket-id:
+    image: ghcr.io/pocket-id/pocket-id:v2
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - 1411:1411
+    volumes:
+      - "/Users/jimsoft/marxdrive_data/pocket-id/data:/app/data"
+    # Optional healthcheck
+    healthcheck:
+      test: [ "CMD", "/app/pocket-id", "healthcheck" ]
+      interval: 1m30s
+      timeout: 5s
+      retries: 2
+      start_period: 10s
+    labels:
+      - traefik.enable=true
+      - "traefik.http.routers.pocket-id.rule=Host(`uswis.marx-drive.ch`)"
+      #- "traefik.http.routers.pocket-id.tls.certresolver=letsencrypt"
+  forward-auth:
+    image: thomseddon/traefik-forward-auth:latest
+    environment:
+      - PROVIDERS_OIDC_ISSUER_URL=https://uswis.marx-drive.ch
+      - PROVIDERS_OIDC_CLIENT_ID=652e6099-8363-4b28-9791-8665be8ffbb0
+      - PROVIDERS_OIDC_CLIENT_SECRET=NbkynkgfUh4RaaClXuQcTMEvbSFhb67f
+      - SECRET=verysecretcookie
+      - COOKIE_DOMAIN=marx-drive.ch
+      - INSECURE_COOKIE=true
+    labels:
+      - "traefik.enable=true"
+
+      # Middleware definition
+      - "traefik.http.middlewares.auth.forwardauth.address=http://forward-auth:4181"
+      - "traefik.http.middlewares.auth.forwardauth.trustForwardHeader=true"
+      - "traefik.http.middlewares.auth.forwardauth.authResponseHeaders=X-Forwarded-User"
+
+  whoami:
+    image: traefik/whoami
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.app.rule=Host(`whoami.marx-drive.ch`)"
+      - "traefik.http.routers.app.middlewares=pocket-auth@file"
+      - "traefik.http.services.app.loadbalancer.server.port=80"
+

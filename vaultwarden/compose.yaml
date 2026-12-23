@@ -1,0 +1,18 @@
+services:
+  vaultwarden:
+    image: vaultwarden/server:1.37.2
+    container_name: vaultwarden
+    restart: unless-stopped
+    environment:
+      DOMAIN: "https://ourpassword.marx-drive.ch"
+      SIGNUPS_ALLOWED: false
+      ADMIN_TOKEN: eiv8eeDikohZi7oR2agh6oqu5oongooc
+    volumes:
+      - /Users/jimsoft/marxdrive_data/vaultwarden/data:/data/
+    ports:
+      - 127.0.0.1:8081:80
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.vaultwarden.rule=Host(`ourpassword.marx-drive.ch`)"
+      - "traefik.http.routers.vaultwarden.tls=true"
+      - "traefik.http.routers.vaultwarden.tls.certresolver=letsencrypt"

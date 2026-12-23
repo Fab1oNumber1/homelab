@@ -1,0 +1,44 @@
+version: "3.8"
+
+volumes:
+  nextcloud_aio_mastercontainer:
+    name: nextcloud_aio_mastercontainer
+
+  aio_elasticsearch:
+
+services:
+  nextcloud:
+    image: nextcloud/all-in-one:latest
+    restart: unless-stopped
+    container_name: nextcloud-aio-mastercontainer
+    volumes:
+      - nextcloud_aio_mastercontainer:/mnt/docker-aio-config
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - 8855:8080
+    environment:
+      - APACHE_PORT=11000
+      - NEXTCLOUD_DATADIR=/Users/jimsoft/marxdrive_data/nextcloud/data
+      - NEXTCLOUD_MEMORY_LIMIT=4096M
+      - SKIP_DOMAIN_VALIDATION=true
+  aio-fulltextsearch:
+    image: nextcloud/aio-fulltextsearch:latest
+    container_name: nextcloud-aio-fulltextsearch
+    cpus: 2.0
+    mem_limit: 2048m
+    memswap_limit: 2048m
+    ports:
+      - 9200:9200
+    environment:
+      - TZ=Europe/Zurich
+      - "ES_JAVA_OPTS=-Xms1G -Xmx1G"
+      - cluster.name=nextcloud
+      - discovery.type=single-node
+      - logger.org.elasticsearch.discovery=WARN
+      - http.port=9200
+      - xpack.license.self_generated.type=basic
+      - xpack.security.enabled=false
+    volumes:
+      - aio_elasticsearch:/usr/share/elasticsearch/data:rw
+    restart: unless-stopped
+
